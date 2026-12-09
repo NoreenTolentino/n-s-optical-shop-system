@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>N's Optical Shop System</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-view="dashboard">
+  <aside class="sidebar">
+    <div class="brand"><span class="mark" aria-hidden="true"></span><div><strong>N's Optical</strong><small>Shop System</small></div></div>
+    <nav class="nav" aria-label="Main">
+      <button data-nav="dashboard" class="active">Dashboard</button>
+      <button data-nav="orders">Orders</button>
+      <button data-nav="customers">Customers</button>
+      <button data-nav="frames">Frames</button>
+      <button data-nav="lenses">Lenses</button>
+    </nav>
+    <button id="openSettings" class="side-btn" type="button">Settings</button>
+  </aside>
+
+  <main class="main">
+    <header class="page-head">
+      <div><h1 id="pageTitle">Dashboard</h1><p id="pageDate"></p></div>
+      <div class="head-actions">
+        <button class="btn" data-add="customers" type="button">Add customer</button>
+        <button id="newOrder" class="btn primary" type="button">New order</button>
+      </div>
+    </header>
+
+    <section id="view-dashboard" class="view">
+      <div class="kpis">
+        <article class="kpi"><span>Sales this month</span><strong id="kSales"></strong><small id="kSalesNote"></small></article>
+        <article class="kpi"><span>Open orders</span><strong id="kOpen"></strong><small id="kOpenNote"></small></article>
+        <article class="kpi"><span>Balance to collect</span><strong id="kBalance"></strong><small>From unpaid orders</small></article>
+        <article class="kpi alert"><span>Late orders</span><strong id="kLate"></strong><small>Past the promised date</small></article>
+      </div>
+      <div class="grid">
+        <article class="card"><h2>Sales, last 6 months</h2><div id="bars" class="bars"></div></article>
+        <article class="card"><h2>Ready for pickup</h2><ul id="readyList" class="list"></ul></article>
+        <article class="card"><h2>Frames running low</h2><ul id="lowList" class="list"></ul></article>
+        <article class="card"><h2>Recent activity</h2><ul id="activity" class="list"></ul></article>
+      </div>
+    </section>
+
+    <section id="view-orders" class="view">
+      <div class="toolbar"><input id="orderSearch" type="search" placeholder="Search order number or customer"></div>
+      <div id="board" class="kanban"></div>
+    </section>
+
+    <section id="view-customers" class="view">
+      <div class="toolbar"><input id="customerSearch" type="search" placeholder="Search name or phone"><button class="btn primary" data-add="customers" type="button">Add customer</button></div>
+      <div class="table-card"><table><thead><tr><th>Customer</th><th>Age</th><th>Last exam</th><th class="num">Orders</th><th class="num">Balance</th><th></th></tr></thead><tbody id="customerRows"></tbody></table></div>
+    </section>
+
+    <section id="view-frames" class="view">
+      <div class="toolbar"><button class="btn primary" data-add="frames" type="button">Add frame</button></div>
+      <div class="table-card"><table><thead><tr><th>Frame</th><th>SKU</th><th>Size</th><th class="num">Price</th><th class="num">In stock</th><th>Status</th><th></th></tr></thead><tbody id="frameRows"></tbody></table></div>
+    </section>
+
+    <section id="view-lenses" class="view">
+      <div class="toolbar"><button class="btn primary" data-add="lenses" type="button">Add lens or coating</button></div>
+      <div class="table-card"><table><thead><tr><th>Name</th><th>Type</th><th class="num">Price</th><th></th></tr></thead><tbody id="lensRows"></tbody></table></div>
+    </section>
+  </main>
+
+  <div id="scrim" class="scrim" hidden></div>
+  <dialog id="drawer" class="drawer"><div id="drawerBody"></div></dialog>
+
+  <dialog id="orderDialog"><form id="orderForm" method="dialog">
+    <h2 id="orderTitle">New order</h2><input type="hidden" id="oId">
+    <div class="two">
+      <label>Customer<select id="oCustomer" required></select></label>
+      <label>Prescription<select id="oRx"></select></label>
+    </div>
+    <div class="two">
+      <label>Frame<select id="oFrame" required></select></label>
+      <label>Lens<select id="oLens" required></select></label>
+    </div>
+    <fieldset><legend>Coatings and add-ons</legend><div id="oCoatings" class="checks"></div></fieldset>
+    <div class="three">
+      <label>Discount<input id="oDiscount" type="number" min="0" step="1" value="0"></label>
+      <label id="downField">Down payment<input id="oDown" type="number" min="0" step="1" value="0"></label>
+      <label>Promised date<input id="oPromised" type="date" required></label>
+    </div>
+    <label>Notes<input id="oNotes" maxlength="80"></label>
+    <ul id="oSummary" class="bill"></ul>
+    <p id="oError" class="error" hidden></p>
+    <div class="actions"><button id="oDelete" class="btn danger" type="button">Delete order</button><span class="grow"></span><button class="btn" type="button" data-close>Cancel</button><button id="oSave" class="btn primary">Save order</button></div>
+  </form></dialog>
+
+  <dialog id="rxDialog"><form id="rxForm" method="dialog">
+    <h2 id="rxTitle">New prescription</h2><input type="hidden" id="rId"><input type="hidden" id="rCustomer">
+    <div class="two">
+      <label>Exam date<input id="rDate" type="date" required></label>
+      <label>Examined by<input id="rExaminer" required maxlength="40"></label>
+    </div>
+    <table class="rx-edit">
+      <thead><tr><th></th><th>Sphere</th><th>Cylinder</th><th>Axis</th><th>Add</th></tr></thead>
+      <tbody>
+        <tr><th>OD (right)</th><td><input id="odSph" type="number" min="-20" max="20" step="0.25" value="0"></td><td><input id="odCyl" type="number" min="-8" max="8" step="0.25" value="0"></td><td><input id="odAxis" type="number" min="0" max="180" step="1" value="0"></td><td><input id="odAdd" type="number" min="0" max="4" step="0.25" value="0"></td></tr>
+        <tr><th>OS (left)</th><td><input id="osSph" type="number" min="-20" max="20" step="0.25" value="0"></td><td><input id="osCyl" type="number" min="-8" max="8" step="0.25" value="0"></td><td><input id="osAxis" type="number" min="0" max="180" step="1" value="0"></td><td><input id="osAdd" type="number" min="0" max="4" step="0.25" value="0"></td></tr>
+      </tbody>
+    </table>
+    <div class="two">
+      <label>Pupillary distance (mm)<input id="rPd" type="number" min="40" max="80" step="0.5" value="62"></label>
+      <label>Remarks<input id="rNotes" maxlength="80"></label>
+    </div>
+    <p id="rError" class="error" hidden></p>
+    <div class="actions"><span class="grow"></span><button class="btn" type="button" data-close>Cancel</button><button class="btn primary">Save prescription</button></div>
+  </form></dialog>
+
+  <dialog id="payDialog"><form id="payForm" method="dialog">
+    <h2 id="payTitle">Record payment</h2><input type="hidden" id="pOrder"><input type="hidden" id="pClaim">
+    <p id="payInfo" class="summary"></p>
+    <label>Amount<input id="pAmount" type="number" min="1" step="1" required></label>
+    <p id="pError" class="error" hidden></p>
+    <div class="actions"><span class="grow"></span><button class="btn" type="button" data-close>Cancel</button><button id="pSave" class="btn primary">Save payment</button></div>
+  </form></dialog>
+
+  <dialog id="entityDialog"><form id="entityForm" method="dialog">
+    <h2 id="entityTitle"></h2>
+    <div id="entityFields"></div>
+    <div class="actions"><span class="grow"></span><button class="btn" type="button" data-close>Cancel</button><button class="btn primary">Save</button></div>
+  </form></dialog>
+
+  <dialog id="settingsDialog"><form id="settingsForm" method="dialog">
+    <h2>Settings</h2>
+    <label>Shop name<input id="sName" required maxlength="40"></label>
+    <div class="two">
+      <label>Optometrist<input id="sExaminer" required maxlength="40"></label>
+      <label>License number<input id="sLicense" required maxlength="30"></label>
+    </div>
+    <label>Address and contact<input id="sAddress" maxlength="80"></label>
+    <label>Default days to make a pair<input id="sLead" type="number" min="1" max="30" step="1" required></label>
+    <div class="backup">
+      <button id="backupBtn" class="btn" type="button">Download backup</button>
+      <label class="btn file">Restore backup<input id="restoreInput" type="file" accept="application/json" hidden></label>
+      <button id="resetBtn" class="btn" type="button">Reset to sample data</button>
+    </div>
+    <div class="actions"><span class="grow"></span><button class="btn" type="button" data-close>Cancel</button><button class="btn primary">Save settings</button></div>
+  </form></dialog>
+
+  <div id="toast" class="toast" role="status" hidden><span id="toastMessage"></span><button id="toastUndo" type="button">Undo</button></div>
+  <div id="printArea" class="print-area"></div>
+  <div id="fileNotice" class="file-notice" hidden>
+    <strong>Open this project through a local web server.</strong>
+    <p>Double-clicking index.html blocks the app from loading its files. In VS Code, install the Live Server extension, right-click index.html, and choose Open with Live Server.</p>
+  </div>
+  <script>
+    if (location.protocol === 'file:') document.getElementById('fileNotice').hidden = false;
+  </script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
