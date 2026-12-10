@@ -5,6 +5,7 @@ An order and inventory system for an optical shop, built with HTML, CSS, and Jav
 **Live Site:** https://noreentolentino.github.io/n-s-optical-shop-system/
 
 ## Features
+
 - Prescription records with OD and OS sphere, cylinder, axis, add, and pupillary distance
 - Printable prescription sheet with the optometrist's signature line and license
 - Job orders with frame, lens, coatings, discount, down payment, and promised date
