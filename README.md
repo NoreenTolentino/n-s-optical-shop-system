@@ -2,7 +2,7 @@
 
 An order and inventory system for an optical shop, built with HTML, CSS, and JavaScript. Record eye prescriptions, take glasses orders, track every job from the lab to pickup, and manage frame stock in one place.
 
-**Live preview:** 
+**Live Site:** 
 
 ## Features
 
@@ -20,15 +20,3 @@ An order and inventory system for an optical shop, built with HTML, CSS, and Jav
 ## Run locally
 
 The app uses ES modules, so serve the folder with a static server such as the VS Code Live Server extension.
-
-## Project structure
-
-```
-optical-shop-system/
-├── index.html
-├── css/style.css
-└── js/
-    ├── app.js
-    ├── render.js
-    └── store.js
-```
