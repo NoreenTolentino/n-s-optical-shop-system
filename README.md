@@ -2,7 +2,7 @@
 
 An order and inventory system for an optical shop, built with HTML, CSS, and JavaScript. Record eye prescriptions, take glasses orders, track every job from the lab to pickup, and manage frame stock in one place.
 
-**Live Site:** 
+**Live Site:** https://noreentolentino.github.io/n-s-optical-shop-system/
 
 ## Features
 
