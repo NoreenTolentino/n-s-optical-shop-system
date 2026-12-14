@@ -25,7 +25,6 @@ function sample() {
     stock,
     min: 3,
   }));
-  // customer, frame, stage, days since ordered, days until due, total, paid
   const orders = [
     [1, 1, 'claimed', 150, -143, 2300, 2300],
     [2, 3, 'claimed', 118, -110, 4800, 4800],

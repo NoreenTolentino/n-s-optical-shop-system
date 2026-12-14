@@ -377,3 +377,19 @@ document.addEventListener('click', (e) => {
   }
 });
 render();
+
+function setSession(loggedIn) {
+  try {
+    sessionStorage.setItem('optical-in', loggedIn ? '1' : '');
+  } catch {}
+  $('login').hidden = loggedIn;
+  $('app').hidden = !loggedIn;
+}
+$('loginForm').onsubmit = (e) => {
+  e.preventDefault();
+  const valid = $('lUser').value === 'admin' && $('lPass').value === 'admin123';
+  $('lError').hidden = valid;
+  if (valid) setSession(true);
+};
+$('logout').onclick = () => setSession(false);
+setSession(sessionStorage.getItem('optical-in') === '1');

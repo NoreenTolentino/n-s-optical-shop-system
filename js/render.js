@@ -1,168 +1,243 @@
 import { db, find, paid, balance, isLate, today } from './store.js';
-export const STAGES = ['ordered', 'in lab', 'ready for pickup', 'claimed'];
-export const $ = (id) => document.getElementById(id);
-export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-export const peso = (n) => '₱' + Number(n).toLocaleString();
-export const settings = () => ({
-  name: "N's Optical Shop",
-  examiner: '',
-  license: '',
-  address: '',
-  lead: 7,
-  ...db.settings,
-});
-const btn = (act, text, id) =>
-  `<button type="button" class="btn small" data-act="${act}" data-id="${id}">${text}</button>`;
-const name = (list, id) => esc(find(list, id).name);
-const items = (o) =>
-  [
-    name('frames', o.frame),
-    name('lenses', o.lens),
-    ...o.coatings.map((c) => name('coatings', c)),
-  ].join(', ');
-const rows = (id, list, empty) => {
-  $(id).innerHTML = list.join('') || empty;
-};
-const li = (a, b) => `<li><span>${a}</span><b>${b}</b></li>`;
-const tr = (cells) => `<tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`;
-const sum = (list, fn) => list.reduce((s, x) => s + fn(x), 0);
-const match = (input, text) => text.toLowerCase().includes($(input).value.toLowerCase());
 
-export function render() {
-  const open = db.orders.filter((o) => o.stage !== 'claimed');
-  const months = [...Array(6)].map((_, i) => {
-    const d = new Date();
-    d.setDate(1);
-    d.setMonth(d.getMonth() - 5 + i);
-    const list = db.orders.filter((o) =>
-      o.date.startsWith(d.toLocaleDateString('en-CA').slice(0, 7)),
-    );
+export const STAGES = ['ordered', 'in lab', 'ready for pickup', 'claimed'];
+
+export const $ = (id) => document.getElementById(id);
+export const esc = (value) =>
+  String(value ?? '').replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+export const peso = (amount) => '₱' + Number(amount).toLocaleString();
+
+export function settings() {
+  return {
+    name: "N's Optical Shop",
+    examiner: '',
+    license: '',
+    address: '',
+    lead: 7,
+    ...db.settings,
+  };
+}
+
+const sumOf = (list, getValue) => list.reduce((sum, item) => sum + getValue(item), 0);
+const nameOf = (list, id) => esc(find(list, id).name);
+const matches = (searchId, text) => text.toLowerCase().includes($(searchId).value.toLowerCase());
+const fill = (id, items, empty = '') => {
+  $(id).innerHTML = items.join('') || empty;
+};
+
+const button = (action, label, id) =>
+  `<button type="button" class="btn small" data-act="${action}" data-id="${id}">${label}</button>`;
+const avatar = (name) => `<span class="avatar">${esc(name[0])}</span>`;
+const listItem = (label, value) => `<li><span>${label}</span><b>${value}</b></li>`;
+const tableRow = (cells) => `<tr>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`;
+
+function orderItems(order) {
+  const coatings = order.coatings.map((id) => nameOf('coatings', id));
+  return [nameOf('frames', order.frame), nameOf('lenses', order.lens), ...coatings].join(', ');
+}
+
+function lastSixMonths() {
+  return [...Array(6)].map((_, index) => {
+    const month = new Date();
+    month.setDate(1);
+    month.setMonth(month.getMonth() - 5 + index);
+    const key = month.toLocaleDateString('en-CA').slice(0, 7);
+    const orders = db.orders.filter((order) => order.date.startsWith(key));
     return {
-      label: d.toLocaleString('en', { month: 'short' }),
-      total: sum(list, (o) => o.total),
-      count: list.length,
+      label: month.toLocaleString('en', { month: 'short' }),
+      total: sumOf(orders, (order) => order.total),
+      count: orders.length,
     };
   });
-  const max = Math.max(1, ...months.map((m) => m.total));
-  const ready = db.orders.filter((o) => o.stage === 'ready for pickup');
+}
+
+function renderDashboard() {
+  const months = lastSixMonths();
+  const thisMonth = months[5];
+  const tallest = Math.max(1, ...months.map((month) => month.total));
+  const ready = db.orders.filter((order) => order.stage === 'ready for pickup');
+  const open = db.orders.filter((order) => order.stage !== 'claimed');
+  const lowStock = db.frames.filter((frame) => frame.stock <= frame.min);
+
   $('pageDate').textContent = new Date().toLocaleDateString('en', { dateStyle: 'full' });
-  $('kSales').textContent = peso(months[5].total);
-  $('kSalesNote').textContent = `${months[5].count} orders`;
+  $('kSales').textContent = peso(thisMonth.total);
+  $('kSalesNote').textContent = `${thisMonth.count} orders`;
   $('kOpen').textContent = open.length;
   $('kOpenNote').textContent = `${ready.length} ready for pickup`;
-  $('kBalance').textContent = peso(sum(db.orders, balance));
+  $('kBalance').textContent = peso(sumOf(db.orders, balance));
   $('kLate').textContent = db.orders.filter(isLate).length;
-  rows(
+
+  fill(
     'bars',
-    months.map(
-      (m) =>
-        `<div><small>${peso(m.total)}</small><i style="height:${(m.total / max) * 130}px"></i>${m.label}</div>`,
-    ),
-    '',
+    months.map((month) => {
+      const height = (month.total / tallest) * 130;
+      return `<div><small>${peso(month.total)}</small><i style="height:${height}px"></i>${month.label}</div>`;
+    }),
   );
-  rows(
+  fill(
     'readyList',
-    ready.map((o) => li(name('customers', o.customer), o.id)),
+    ready.map((order) => listItem(nameOf('customers', order.customer), order.id)),
     '<li>Nothing waiting.</li>',
   );
-  rows(
+  fill(
     'lowList',
-    db.frames.filter((f) => f.stock <= f.min).map((f) => li(esc(f.name), `${f.stock} left`)),
+    lowStock.map((frame) => listItem(esc(frame.name), `${frame.stock} left`)),
     '<li>Stock is fine.</li>',
   );
-  rows(
+  fill(
     'activity',
-    db.log.slice(0, 6).map((l) => li(esc(l.label), `<small>${esc(l.time)}</small>`)),
+    db.log
+      .slice(0, 6)
+      .map((entry) => listItem(esc(entry.label), `<small>${esc(entry.time)}</small>`)),
     '<li>No activity yet.</li>',
   );
-  const found = db.orders.filter((o) =>
-    match('orderSearch', `${o.id} ${find('customers', o.customer).name}`),
+}
+
+function orderCard(order, stageIndex) {
+  const dueClass = isLate(order) ? 'late' : '';
+  const dueNote = isLate(order) ? ' (late)' : '';
+  const nextStage = STAGES[stageIndex + 1];
+  const actions = [
+    nextStage ? button('advance', `Move to ${nextStage}`, order.id) : '',
+    balance(order) > 0 ? button('pay', 'Payment', order.id) : '',
+    button('editOrder', 'Edit', order.id),
+    button('stub', 'Stub', order.id),
+  ];
+
+  return `
+    <article class="card">
+      <small>${order.id}</small>
+      <h3 class="person">${avatar(find('customers', order.customer).name)}${nameOf('customers', order.customer)}</h3>
+      <p>${orderItems(order)}</p>
+      <p class="${dueClass}">Due ${order.due}${dueNote}</p>
+      <p>${peso(order.total)}, balance ${peso(balance(order))}</p>
+      ${actions.join('')}
+    </article>`;
+}
+
+function renderBoard() {
+  const visible = db.orders.filter((order) =>
+    matches('orderSearch', `${order.id} ${find('customers', order.customer).name}`),
   );
-  rows(
+  fill(
     'board',
-    STAGES.map(
-      (s, i) =>
-        `<section><h2>${s}</h2>${found
-          .filter((o) => o.stage === s)
-          .map(
-            (o) =>
-              `<article class="card"><small>${o.id}</small><h3>${name('customers', o.customer)}</h3><p>${items(o)}</p><p class="${isLate(o) ? 'late' : ''}">Due ${o.due}${isLate(o) ? ' (late)' : ''}</p><p>${peso(o.total)}, balance ${peso(balance(o))}</p>${i < 3 ? btn('advance', 'Move to ' + STAGES[i + 1], o.id) : ''}${balance(o) > 0 ? btn('pay', 'Payment', o.id) : ''}${btn('editOrder', 'Edit', o.id)}${btn('stub', 'Stub', o.id)}</article>`,
-          )
-          .join('')}</section>`,
-    ),
-    '',
+    STAGES.map((stage, index) => {
+      const cards = visible.filter((order) => order.stage === stage);
+      return `<section><h2>${stage}</h2>${cards.map((order) => orderCard(order, index)).join('')}</section>`;
+    }),
   );
-  rows(
-    'customerRows',
-    db.customers
-      .filter((c) => match('customerSearch', `${c.name} ${c.phone}`))
-      .map((c) => {
-        const orders = db.orders.filter((o) => o.customer === c.id);
-        const exam = db.prescriptions
-          .filter((r) => r.customer === c.id)
-          .map((r) => r.date)
-          .sort()
-          .pop();
-        return tr([
-          `<b>${esc(c.name)}</b><br><small>${esc(c.phone)}</small>`,
-          esc(c.age || '-'),
-          exam || '-',
-          orders.length,
-          peso(sum(orders, balance)),
-          btn('view', 'View', c.id),
-        ]);
-      }),
-    '',
-  );
-  rows(
-    'frameRows',
-    db.frames.map((f) =>
-      tr([
-        `<i class="swatch" style="background:${esc(f.color)}"></i> ${esc(f.name)}`,
-        esc(f.sku || '-'),
-        esc(f.size || '-'),
-        peso(f.price),
-        f.stock,
-        f.stock <= f.min ? '<span class="late">Low stock</span>' : 'In stock',
-        btn('editFrame', 'Edit', f.id),
+}
+
+function customerRow(customer) {
+  const orders = db.orders.filter((order) => order.customer === customer.id);
+  const exams = db.prescriptions.filter((rx) => rx.customer === customer.id);
+  const lastExam =
+    exams
+      .map((rx) => rx.date)
+      .sort()
+      .pop() || '-';
+
+  return tableRow([
+    `<div class="person">${avatar(customer.name)}<div><b>${esc(customer.name)}</b><br><small>${esc(customer.phone)}</small></div></div>`,
+    esc(customer.age || '-'),
+    lastExam,
+    orders.length,
+    peso(sumOf(orders, balance)),
+    button('view', 'View', customer.id),
+  ]);
+}
+
+function frameRow(frame) {
+  const isLow = frame.stock <= frame.min;
+  return tableRow([
+    `<i class="swatch" style="background:${esc(frame.color)}"></i> ${esc(frame.name)}`,
+    esc(frame.sku || '-'),
+    esc(frame.size || '-'),
+    peso(frame.price),
+    frame.stock,
+    isLow ? '<span class="late">Low stock</span>' : 'In stock',
+    button('editFrame', 'Edit', frame.id),
+  ]);
+}
+
+function lensRows() {
+  return [
+    ['lenses', 'Lens'],
+    ['coatings', 'Coating'],
+  ].flatMap(([list, type]) =>
+    db[list].map((item) =>
+      tableRow([
+        esc(item.name),
+        type,
+        peso(item.price),
+        button('editLens', 'Edit', `${list}:${item.id}`),
       ]),
     ),
-    '',
   );
-  rows(
-    'lensRows',
-    ['lenses', 'coatings'].flatMap((l) =>
-      db[l].map((x) =>
-        tr([
-          esc(x.name),
-          l === 'lenses' ? 'Lens' : 'Coating',
-          peso(x.price),
-          btn('editLens', 'Edit', `${l}:${x.id}`),
-        ]),
-      ),
-    ),
-    '',
-  );
+}
+
+export function render() {
+  renderDashboard();
+  renderBoard();
+  const customers = db.customers.filter((c) => matches('customerSearch', `${c.name} ${c.phone}`));
+  fill('customerRows', customers.map(customerRow));
+  fill('frameRows', db.frames.map(frameRow));
+  fill('lensRows', lensRows());
 }
 
 export function customerPanel(id) {
-  const c = find('customers', id);
-  return `<h2>${esc(c.name)}</h2><p>${esc(c.phone)}<br>${esc(c.address)}</p>${btn('editCustomer', 'Edit', id)}${btn('newRx', 'New prescription', id)}
-  <h3>Prescriptions</h3><ul class="list">${db.prescriptions
-    .filter((r) => r.customer === id)
-    .map((r) => li(r.date, btn('editRx', 'Edit', r.id) + btn('printRx', 'Print', r.id)))
-    .join('')}</ul>
-  <h3>Orders</h3><ul class="list">${db.orders
-    .filter((o) => o.customer === id)
-    .map((o) => li(`${o.id}, ${o.stage}`, peso(o.total)))
-    .join('')}</ul>
-  <form method="dialog"><button class="btn">Close</button></form>`;
+  const customer = find('customers', id);
+  const prescriptions = db.prescriptions.filter((rx) => rx.customer === id);
+  const orders = db.orders.filter((order) => order.customer === id);
+
+  const rxItems = prescriptions.map((rx) =>
+    listItem(rx.date, button('editRx', 'Edit', rx.id) + button('printRx', 'Print', rx.id)),
+  );
+  const orderItemsList = orders.map((order) =>
+    listItem(`${order.id}, ${order.stage}`, peso(order.total)),
+  );
+
+  return `
+    <h2>${esc(customer.name)}</h2>
+    <p>${esc(customer.phone)}<br>${esc(customer.address)}</p>
+    ${button('editCustomer', 'Edit', id)}${button('newRx', 'New prescription', id)}
+    <h3>Prescriptions</h3>
+    <ul class="list">${rxItems.join('')}</ul>
+    <h3>Orders</h3>
+    <ul class="list">${orderItemsList.join('')}</ul>
+    <form method="dialog"><button class="btn">Close</button></form>`;
 }
 
-const head = () => `<h1>${esc(settings().name)}</h1><p>${esc(settings().address)}</p>`;
-export const rxSheet = (r) =>
-  `${head()}<h2>Eye prescription</h2><p>Patient: ${name('customers', r.customer)}<br>Date: ${r.date}</p><table><tr><th>Eye</th><th>Sphere</th><th>Cylinder</th><th>Axis</th><th>Add</th></tr>${['od', 'os'].map((e) => tr([e.toUpperCase(), ...['Sph', 'Cyl', 'Axis', 'Add'].map((k) => esc(r[e + k]))])).join('')}</table><p>PD: ${esc(r.pd)} mm<br>${esc(r.notes)}</p><div class="sign">${esc(r.doctor)}, Optometrist<br>License no. ${esc(r.license)}</div>`;
-export const claimStub = (o) => {
-  const info = `<p><b>${o.id}</b>, ${name('customers', o.customer)}<br>Promised: ${o.due}<br>Balance: ${peso(balance(o))}</p>`;
-  return `${head()}${info}<p>${items(o)}<br>Total ${peso(o.total)}, paid ${peso(paid(o))}</p><div class="tear"><h2>Claim slip</h2>${info}<p>Printed ${today()}</p></div>`;
-};
+const letterhead = () => `<h1>${esc(settings().name)}</h1><p>${esc(settings().address)}</p>`;
+
+export function rxSheet(rx) {
+  const eyeRows = ['od', 'os'].map((eye) =>
+    tableRow([
+      eye.toUpperCase(),
+      ...['Sph', 'Cyl', 'Axis', 'Add'].map((key) => esc(rx[eye + key])),
+    ]),
+  );
+
+  return `
+    ${letterhead()}
+    <h2>Eye prescription</h2>
+    <p>Patient: ${nameOf('customers', rx.customer)}<br>Date: ${rx.date}</p>
+    <table>
+      <tr><th>Eye</th><th>Sphere</th><th>Cylinder</th><th>Axis</th><th>Add</th></tr>
+      ${eyeRows.join('')}
+    </table>
+    <p>PD: ${esc(rx.pd)} mm<br>${esc(rx.notes)}</p>
+    <div class="sign">${esc(rx.doctor)}, Optometrist<br>License no. ${esc(rx.license)}</div>`;
+}
+
+export function claimStub(order) {
+  const summary = `
+    <p><b>${order.id}</b>, ${nameOf('customers', order.customer)}<br>
+    Promised: ${order.due}<br>Balance: ${peso(balance(order))}</p>`;
+
+  return `
+    ${letterhead()}
+    ${summary}
+    <p>${orderItems(order)}<br>Total ${peso(order.total)}, paid ${peso(paid(order))}</p>
+    <div class="tear"><h2>Claim slip</h2>${summary}<p>Printed ${today()}</p></div>`;
+}
